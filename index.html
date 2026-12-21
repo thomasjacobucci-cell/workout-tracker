@@ -548,7 +548,7 @@
 // PROGRAM DATA  — update when version changes
 // Source: 5-Day Strength & Muscle Building Program (Workout_Schedule.xlsx)
 // ═══════════════════════════════════════════════════════
-const VERSION = 'v4.4';
+const VERSION = 'v4.5';
 
 // ═══════════════════════════════════════════════════════
 // ADD TO HOME SCREEN
@@ -786,8 +786,16 @@ const OPTIONAL_WORKOUT = {
 };
 
 // which workout applies to a session (scheduled strength day or the optional one)
+// Sticky mode: once switched to the optional workout, every day shows it
+// until switched back. Days already started with logged sets keep their own workout.
+function getMode() {
+  try { return localStorage.getItem('wt_mode') === OPTIONAL_WORKOUT.key ? OPTIONAL_WORKOUT.key : 'scheduled'; }
+  catch (e) { return 'scheduled'; }
+}
+function setMode(key) { try { localStorage.setItem('wt_mode', key); } catch (e) {} }
 function workoutFor(sess, dow) {
-  if (sess && sess.workoutKey === OPTIONAL_WORKOUT.key) return OPTIONAL_WORKOUT;
+  const key = sess ? sess.workoutKey : getMode();
+  if (key === OPTIONAL_WORKOUT.key) return OPTIONAL_WORKOUT;
   return WORKOUTS[dow];
 }
 function isNoWeight(ex) { return ex && (ex.bw || ex.unit === 'minutes'); }
@@ -1040,6 +1048,14 @@ async function renderToday() {
   if (session === null) await loadSessionForViewDate();
   else await refreshDone();
 
+  // an untouched (no sets logged) in-progress day follows the current mode
+  if (session && !sessionFinished &&
+      (session.workoutKey || 'scheduled') !== getMode() &&
+      !session.exercises.some(e => e.sets.length)) {
+    await storageDelete('wt_live_' + viewDate);
+    session = null;
+  }
+
   const wo = workoutFor(session, dow);
   const isOptional = wo === OPTIONAL_WORKOUT;
 
@@ -1128,8 +1144,8 @@ async function renderToday() {
   // switch between the scheduled workout and the optional one
   if (!sessionFinished) {
     const label = isOptional
-      ? (scheduled ? `↩︎ Switch back to ${scheduled.name}` : '↩︎ Back to rest day')
-      : '❤️ Switch to optional Cardio & Bodyweight';
+      ? '↩︎ Switch back to strength program (stays until you switch again)'
+      : '❤️ Switch to Cardio & Bodyweight (stays until you switch back)';
     html += `<button class="copy-btn" style="width:100%;margin:0 0 10px" onclick="switchWorkout('${isOptional ? 'scheduled' : 'cardio'}')">${label}</button>`;
   }
 
@@ -1209,6 +1225,7 @@ async function switchWorkout(key) {
   if (logged > 0 && !confirm(`Switch workouts? The ${logged} set(s) logged for this day will be cleared.`)) return;
   const dow = dowOf(viewDate);
   const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  setMode(key === 'cardio' ? OPTIONAL_WORKOUT.key : 'scheduled');
   if (key === 'cardio') {
     session = {
       date: viewDate, day: dayNames[dow], workout: OPTIONAL_WORKOUT.name,
