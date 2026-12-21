@@ -499,7 +499,7 @@
   <div id="sTargetWrap"><span class="sheet-target" id="sTarget"></span></div>
 
   <div class="inputs">
-    <div class="inp-grp">
+    <div class="inp-grp" id="wtGrp">
       <label>Weight (lbs)</label>
       <input type="number" id="iWt" placeholder="0" inputmode="decimal" min="0" step="2.5">
     </div>
@@ -509,11 +509,14 @@
     </div>
   </div>
 
-  <div class="ql">Quick weight</div>
+  <div class="ql" id="lblQWts">Quick weight</div>
   <div class="qbtns" id="qWts"></div>
 
   <div class="ql" id="lblQReps">Quick reps</div>
   <div class="qbtns" id="qReps"></div>
+
+  <div class="ql" id="lblEffort" style="display:none">How hard did it feel? (aim for 2-3 of 5)</div>
+  <div class="qbtns" id="qEffort" style="display:none"></div>
 
   <textarea class="notes-inp" id="iNotes" rows="2" placeholder="Notes (optional — how it felt, form cue, etc.)"></textarea>
 
@@ -545,7 +548,7 @@
 // PROGRAM DATA  — update when version changes
 // Source: 5-Day Strength & Muscle Building Program (Workout_Schedule.xlsx)
 // ═══════════════════════════════════════════════════════
-const VERSION = 'v4.3';
+const VERSION = 'v4.4';
 
 // ═══════════════════════════════════════════════════════
 // ADD TO HOME SCREEN
@@ -643,6 +646,7 @@ function dismissInstallBanner() {
 
 // units: 'reps' (weight x reps, default) | 'seconds' (timed hold)
 //        'distance' (carry distance in ft) | 'failure' (AMRAP, no fixed target)
+//        'minutes' (timed cardio, no weight)
 const WARMUP_TEXT = 'Warm up 5-10 minutes before starting. Stretch & cool down afterward.';
 const FOOTER_TEXT = '💧 Rest 60-90 sec between sets  ·  🥩 Protein 150-180g today  ·  🚰 Water 80-100 oz';
 
@@ -753,6 +757,41 @@ const WORKOUTS = {
   6: null   // Saturday — rest
 };
 
+// OPTIONAL WORKOUT — can be chosen on any day (including rest days)
+// from the Today tab. Weeks 1-2 starter for heart-attack recovery;
+// only after cardiologist clearance. bw:true = bodyweight (no weight input).
+const OPTIONAL_WORKOUT = {
+  key: 'cardio',
+  name: '❤️ Cardio & Bodyweight (Recovery)',
+  warmup: 'Effort 2-3 out of 5 the whole time — you should be able to talk in full sentences. Drink water before and after; check blood sugar before starting.',
+  dayNote: 'Walk 5 days a week. Bodyweight moves only 2 days a week, not back to back — skip that section on other days. Move up only after a week where every session felt fine, and change one thing at a time (add 2-5 walk minutes OR a second bodyweight set).',
+  dayWarn: 'STOP if you feel chest pain or pressure, unusual shortness of breath, dizziness, or a racing/irregular heartbeat. Call 911 if it does not ease with rest. Never hold your breath — breathe out on the effort.',
+  footer: '❤️ Cardiologist-cleared only  ·  🗣️ Talk test: full sentences  ·  🚰 Water before & after  ·  🧍 Rise slowly from chairs',
+  exercises: [
+    { section:'Warm-Up', name:'Easy Walk — Warm-Up', note:'Slow, easy pace', unit:'minutes',
+      planned:[{w:null,r:5}] },
+    { section:'Cardio', name:'Comfortable Walk', note:'Talk-test pace (effort 2-3 of 5)', unit:'minutes',
+      planned:[{w:null,r:'10-15'}] },
+    { section:'Cool-Down', name:'Easy Walk — Cool-Down', note:'Slow down gradually — never stop suddenly', unit:'minutes',
+      planned:[{w:null,r:5}] },
+    { section:'Bodyweight (2 days/week only)', name:'Chair Sit-to-Stands', note:'Breathe out as you stand; use arms if needed', unit:'reps', bw:true,
+      planned:[{w:null,r:10}] },
+    { section:'Bodyweight (2 days/week only)', name:'Wall Push-Ups', note:'Hands at shoulder height, body straight', unit:'reps', bw:true,
+      planned:[{w:null,r:10}] },
+    { section:'Bodyweight (2 days/week only)', name:'Calf Raises (Hold Counter)', note:'Hold the counter for balance', unit:'reps', bw:true,
+      planned:[{w:null,r:10}] },
+    { section:'Bodyweight (2 days/week only)', name:'Standing Marches', note:'Hold a counter; 10 each side', unit:'reps', bw:true,
+      planned:[{w:null,r:20}] }
+  ]
+};
+
+// which workout applies to a session (scheduled strength day or the optional one)
+function workoutFor(sess, dow) {
+  if (sess && sess.workoutKey === OPTIONAL_WORKOUT.key) return OPTIONAL_WORKOUT;
+  return WORKOUTS[dow];
+}
+function isNoWeight(ex) { return ex && (ex.bw || ex.unit === 'minutes'); }
+
 // Reference info for the Settings tab
 const PROFILE = { age:63, height:'5\'10"', weight:'200 lbs' };
 const GOALS_90DAY = [
@@ -856,7 +895,7 @@ function flattenPlan(wo) {
   return wo.exercises.map(e => ({
     name: e.name, section: e.section, note: e.note || '',
     unit: e.unit || 'reps', planned: e.planned || null,
-    sets: []
+    bw: !!e.bw, sets: []
   }));
 }
 
@@ -867,6 +906,7 @@ function planLabel(ex, s) {
   if (unit === 'failure')  return 'To failure';
   if (unit === 'seconds')  return `${s.r} sec`;
   if (unit === 'distance') return `${s.r} ft`;
+  if (unit === 'minutes')  return `${s.r} min`;
   return (s.w != null) ? `${s.w}×${s.r}` : `BW×${s.r}`;
 }
 
@@ -877,6 +917,7 @@ function actualLabel(ex, st) {
   if (unit === 'seconds')  return w > 0 ? `${w} lbs × ${r} sec`      : `${r} sec`;
   if (unit === 'distance') return w > 0 ? `${w} lbs DBs × ${r} ft`   : `${r} ft carry`;
   if (unit === 'failure')  return w > 0 ? `${w} lbs × ${r} reps`     : `${r} reps (to failure)`;
+  if (unit === 'minutes')  return `${r} min`;
   return w > 0 ? `${w} lbs × ${r} reps` : `Bodyweight × ${r} reps`;
 }
 
@@ -991,31 +1032,35 @@ async function render() {
 // ── TODAY (really: whichever date is being viewed) ──
 async function renderToday() {
   const dow = dowOf(viewDate);
-  const wo  = WORKOUTS[dow];
   const el  = document.getElementById('p0');
   const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const scheduled = WORKOUTS[dow];
+
+  // load the session first so a day can use the optional workout
+  if (session === null) await loadSessionForViewDate();
+  else await refreshDone();
+
+  const wo = workoutFor(session, dow);
+  const isOptional = wo === OPTIONAL_WORKOUT;
 
   if (!wo) {
-    await refreshDone();
     el.innerHTML = `
       <div class="rest-datenav">${dateNavHtml()}</div>
       <div class="rest-view">
         <div class="rest-icon">🛌</div>
         <h2>${dayNames[dow]} — Rest Day</h2>
         <p>Active recovery today.<br>Light walk 30-45 min, stretch, mobility work.</p>
+        <button class="action-btn" style="margin-top:16px" onclick="switchWorkout('cardio')">❤️ Do the optional Cardio &amp; Bodyweight workout</button>
       </div>`;
     return;
   }
-
-  // load or init the session for viewDate
-  if (session === null) await loadSessionForViewDate();
-  else await refreshDone();
 
   if (!session) {
     session = {
       date: viewDate,
       day: dayNames[dow],
       workout: wo.name,
+      workoutKey: isOptional ? OPTIONAL_WORKOUT.key : 'scheduled',
       version: VERSION,
       exercises: flattenPlan(wo)
     };
@@ -1034,9 +1079,11 @@ async function renderToday() {
   }
 
   let totalSets = 0, totalVol = 0;
+  let totalMin = 0;
   session.exercises.forEach(e => e.sets.forEach(s => {
     totalSets++;
-    totalVol += (s.weight||0) * (s.reps||0);
+    if (e.unit === 'minutes') totalMin += (s.reps||0);
+    else totalVol += (s.weight||0) * (s.reps||0);
   }));
 
   let html = '';
@@ -1060,7 +1107,9 @@ async function renderToday() {
         <div class="summary-label">💪 ${sessionFinished ? 'Saved workout' : 'Session in progress'}</div>
         <div class="summary-stats">
           <div class="stat"><div class="n">${totalSets}</div><div class="l">Sets Logged</div></div>
-          <div class="stat"><div class="n">${totalVol.toLocaleString()}</div><div class="l">Total Volume (lbs)</div></div>
+          ${isOptional
+            ? `<div class="stat"><div class="n">${totalMin}</div><div class="l">Minutes Walked</div></div>`
+            : `<div class="stat"><div class="n">${totalVol.toLocaleString()}</div><div class="l">Total Volume (lbs)</div></div>`}
           <div class="stat"><div class="n">${session.exercises.filter(e=>e.sets.length>0).length}</div><div class="l">Exercises Done</div></div>
         </div>
       </div>`;
@@ -1076,8 +1125,16 @@ async function renderToday() {
       <button class="finish-btn" onclick="finish()">${sessionFinished ? 'Update ✓' : 'Finish ✓'}</button>
     </div>`;
 
+  // switch between the scheduled workout and the optional one
+  if (!sessionFinished) {
+    const label = isOptional
+      ? (scheduled ? `↩︎ Switch back to ${scheduled.name}` : '↩︎ Back to rest day')
+      : '❤️ Switch to optional Cardio & Bodyweight';
+    html += `<button class="copy-btn" style="width:100%;margin:0 0 10px" onclick="switchWorkout('${isOptional ? 'scheduled' : 'cardio'}')">${label}</button>`;
+  }
+
   // warm-up + day notes/warnings
-  html += `<div class="day-warmup">⏱ ${WARMUP_TEXT}</div>`;
+  html += `<div class="day-warmup">⏱ ${wo.warmup || WARMUP_TEXT}</div>`;
   if (wo.dayNote) html += `<div class="day-banner">ℹ️ ${wo.dayNote}</div>`;
   if (wo.dayWarn) html += `<div class="day-warn">⚠️ ${wo.dayWarn}</div>`;
 
@@ -1096,8 +1153,8 @@ async function renderToday() {
     const nextN = sets.length + 1;
 
     let metaHtml = '';
-    if (myPR > 0)  metaHtml += `<span class="meta-pill">🏆 PR: <b>${myPR} lbs</b></span>`;
-    if (last > 0)  metaHtml += `<span class="meta-pill">Last: <b>${last} lbs</b></span>`;
+    if (myPR > 0 && !isNoWeight(ex))  metaHtml += `<span class="meta-pill">🏆 PR: <b>${myPR} lbs</b></span>`;
+    if (last > 0 && !isNoWeight(ex))  metaHtml += `<span class="meta-pill">Last: <b>${last} lbs</b></span>`;
     if (done)      metaHtml += `<span class="meta-pill green">✓ <b>${sets.length} set${sets.length>1?'s':''}</b></span>`;
 
     // planned route chips
@@ -1140,9 +1197,30 @@ async function renderToday() {
       </div>`;
   });
 
-  html += `<div class="footer-note">${FOOTER_TEXT}</div>`;
+  html += `<div class="footer-note">${wo.footer || FOOTER_TEXT}</div>`;
 
   el.innerHTML = html;
+}
+
+// switch the viewed day between its scheduled workout and the optional one
+async function switchWorkout(key) {
+  if (sessionFinished) { toast('This day is already saved'); return; }
+  const logged = session ? session.exercises.reduce((n,e) => n + e.sets.length, 0) : 0;
+  if (logged > 0 && !confirm(`Switch workouts? The ${logged} set(s) logged for this day will be cleared.`)) return;
+  const dow = dowOf(viewDate);
+  const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  if (key === 'cardio') {
+    session = {
+      date: viewDate, day: dayNames[dow], workout: OPTIONAL_WORKOUT.name,
+      workoutKey: OPTIONAL_WORKOUT.key, version: VERSION,
+      exercises: flattenPlan(OPTIONAL_WORKOUT)
+    };
+    await persistSession();
+  } else {
+    await storageDelete('wt_live_' + viewDate);
+    session = null;
+  }
+  await renderToday();
 }
 
 // ── HISTORY ──
@@ -1173,7 +1251,9 @@ async function renderHistory() {
         <div class="hist-head" onclick="toggleHist('hb${i}','hc${i}')">
           <div>
             <div class="hist-date">${fmtDate(s.date)} — ${s.day}</div>
-            <div class="hist-sub">${s.workout} &nbsp;·&nbsp; ${sets} sets &nbsp;·&nbsp; ${vol.toLocaleString()} lbs vol</div>
+            <div class="hist-sub">${s.workout} &nbsp;·&nbsp; ${sets} sets &nbsp;·&nbsp; ${s.workoutKey === 'cardio'
+              ? (s.exercises||[]).filter(e => e.unit === 'minutes').reduce((m,e) => m + (e.sets||[]).reduce((a,st) => a + (st.reps||0), 0), 0) + ' min walked'
+              : vol.toLocaleString() + ' lbs vol'}</div>
           </div>
           <div class="chevron" id="hc${i}">▾</div>
         </div>
@@ -1268,19 +1348,25 @@ function openSheet(idx) {
 
   // suggested reps / seconds / distance
   let sugR = '';
-  if (planned && planned.r != null) sugR = planned.r;
+  if (planned && planned.r != null) sugR = (typeof planned.r === 'string') ? (parseInt(planned.r) || '') : planned.r;
   else if (ex.sets.length > 0) sugR = ex.sets[ex.sets.length-1].reps || '';
-  else sugR = unit === 'seconds' ? 60 : unit === 'distance' ? 60 : unit === 'failure' ? '' : 10;
+  else sugR = unit === 'seconds' ? 60 : unit === 'distance' ? 60 : unit === 'minutes' ? 10 : unit === 'failure' ? '' : 10;
+  if (isNoWeight(ex)) sugW = '';
 
   document.getElementById('iWt').value    = sugW;
   document.getElementById('iReps').value  = sugR;
   document.getElementById('iNotes').value = '';
 
   // relabel the second input based on unit
-  const lbl = unit === 'seconds' ? 'Seconds' : unit === 'distance' ? 'Distance (ft)' : 'Reps';
+  const lbl = unit === 'seconds' ? 'Seconds' : unit === 'distance' ? 'Distance (ft)' : unit === 'minutes' ? 'Minutes' : 'Reps';
+  const noWt = isNoWeight(ex);
+  document.getElementById('wtGrp').style.display = noWt ? 'none' : '';
+  document.getElementById('lblQWts').style.display = noWt ? 'none' : '';
+  document.getElementById('qWts').style.display = noWt ? 'none' : '';
   document.getElementById('lblReps').textContent = lbl;
   document.getElementById('lblQReps').textContent = unit === 'seconds' ? 'Quick seconds'
-                                                   : unit === 'distance' ? 'Quick distance' : 'Quick reps';
+                                                   : unit === 'distance' ? 'Quick distance'
+                                                   : unit === 'minutes' ? 'Quick minutes' : 'Quick reps';
   document.getElementById('iReps').placeholder = unit === 'failure' ? 'Max reps' : String(sugR || '');
 
   // target hint
@@ -1298,13 +1384,22 @@ function openSheet(idx) {
   // quick secondary (reps/seconds/distance) buttons
   const quicks = unit === 'seconds' ? [30,45,60,90]
                : unit === 'distance' ? [50,60,75,100]
+               : unit === 'minutes' ? [5,10,12,15,20]
                : [8,10,12,15,20];
   document.getElementById('qReps').innerHTML = quicks
     .map(v => `<button class="qbtn" onclick="qr(${v})">${v}</button>`).join('');
 
+  // effort rating chips (optional workout only) — tapping one fills the notes
+  const showEffort = session.workoutKey === OPTIONAL_WORKOUT.key;
+  document.getElementById('lblEffort').style.display = showEffort ? '' : 'none';
+  const qe = document.getElementById('qEffort');
+  qe.style.display = showEffort ? '' : 'none';
+  qe.innerHTML = showEffort ? [1,2,3,4,5].map(v =>
+    `<button class="qbtn" onclick="document.getElementById('iNotes').value='Effort ${v}/5'">${v}</button>`).join('') : '';
+
   document.getElementById('overlay').classList.add('open');
   document.getElementById('sheet').classList.add('open');
-  setTimeout(() => document.getElementById('iWt').focus(), 320);
+  setTimeout(() => document.getElementById(noWt ? 'iReps' : 'iWt').focus(), 320);
 }
 
 function closeSheet() {
@@ -1329,7 +1424,7 @@ async function saveSet() {
   closeSheet();
   await renderToday();
   toast(ok ? `Set ${ex.sets.length} logged ✓` : '⚠️ Logged, but sync failed — will retry on next change');
-  startRest(await getRestDur());
+  if (ex.unit !== 'minutes') startRest(await getRestDur());
 }
 
 async function delSet(exIdx, setIdx) {
