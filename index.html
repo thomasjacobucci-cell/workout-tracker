@@ -515,7 +515,7 @@
   <div class="ql" id="lblQReps">Quick reps</div>
   <div class="qbtns" id="qReps"></div>
 
-  <div class="ql" id="lblEffort" style="display:none">How hard did it feel? (aim for 2-3 of 5)</div>
+  <div class="ql" id="lblEffort" style="display:none">How hard did it feel? (0–10 · strength aim ~3)</div>
   <div class="qbtns" id="qEffort" style="display:none"></div>
 
   <textarea class="notes-inp" id="iNotes" rows="2" placeholder="Notes (optional — how it felt, form cue, etc.)"></textarea>
@@ -548,7 +548,7 @@
 // PROGRAM DATA  — update when version changes
 // Source: 5-Day Strength & Muscle Building Program (Workout_Schedule.xlsx)
 // ═══════════════════════════════════════════════════════
-const VERSION = 'v4.5';
+const VERSION = 'v4.6';
 
 // ═══════════════════════════════════════════════════════
 // ADD TO HOME SCREEN
@@ -757,35 +757,57 @@ const WORKOUTS = {
   6: null   // Saturday — rest
 };
 
-// OPTIONAL WORKOUT — can be chosen on any day (including rest days)
-// from the Today tab. Weeks 1-2 starter for heart-attack recovery;
-// only after cardiologist clearance. bw:true = bodyweight (no weight input).
+// OPTIONAL RECOVERY PROGRAM — chosen from the Today tab, stays on until
+// switched back. Day-by-day plan from "Weekly_recovery_workout.xlsx"
+// (draft for cardiologist approval). bw:true = no weight input.
 const OPTIONAL_WORKOUT = {
   key: 'cardio',
-  name: '❤️ Cardio & Bodyweight (Recovery)',
-  warmup: 'Effort 2-3 out of 5 the whole time — you should be able to talk in full sentences. Drink water before and after; check blood sugar before starting.',
-  dayNote: 'Walk 5 days a week. Bodyweight moves only 2 days a week, not back to back — skip that section on other days. Move up only after a week where every session felt fine, and change one thing at a time (add 2-5 walk minutes OR a second bodyweight set).',
-  dayWarn: 'STOP if you feel chest pain or pressure, unusual shortness of breath, dizziness, or a racing/irregular heartbeat. Call 911 if it does not ease with rest. Never hold your breath — breathe out on the effort.',
-  footer: '❤️ Cardiologist-cleared only  ·  🗣️ Talk test: full sentences  ·  🚰 Water before & after  ·  🧍 Rise slowly from chairs',
-  exercises: [
-    { section:'Warm-Up', name:'Easy Walk — Warm-Up', note:'Slow, easy pace', unit:'minutes',
-      planned:[{w:null,r:5}] },
-    { section:'Cardio', name:'Comfortable Walk', note:'Talk-test pace (effort 2-3 of 5)', unit:'minutes',
-      planned:[{w:null,r:'10-15'}] },
-    { section:'Cool-Down', name:'Easy Walk — Cool-Down', note:'Slow down gradually — never stop suddenly', unit:'minutes',
-      planned:[{w:null,r:5}] },
-    { section:'Bodyweight (2 days/week only)', name:'Chair Sit-to-Stands', note:'Breathe out as you stand; use arms if needed', unit:'reps', bw:true,
-      planned:[{w:null,r:10}] },
-    { section:'Bodyweight (2 days/week only)', name:'Wall Push-Ups', note:'Hands at shoulder height, body straight', unit:'reps', bw:true,
-      planned:[{w:null,r:10}] },
-    { section:'Bodyweight (2 days/week only)', name:'Calf Raises (Hold Counter)', note:'Hold the counter for balance', unit:'reps', bw:true,
-      planned:[{w:null,r:10}] },
-    { section:'Bodyweight (2 days/week only)', name:'Standing Marches', note:'Hold a counter; 10 each side', unit:'reps', bw:true,
-      planned:[{w:null,r:20}] }
-  ]
+  warmup: 'Get the strength moves and total time approved by your cardiologist before you start. Skip the day and call your care team if you have new or unusual symptoms.',
+  strengthNote: 'Strength effort: about 3 out of 10. Never hold your breath. Rest 1–2 min between moves.',
+  walkNote: 'Walk at a pace where you can talk in full sentences the whole time.',
+  dayWarn: 'Stop and call 911 for chest pressure or pain, fainting, severe breathlessness, or pain spreading to your arm, jaw or back.',
+  footer: '❤️ Cardiologist-approved only  ·  🗣️ Talk test: full sentences  ·  🫁 Never hold your breath  ·  🚰 Water before & after'
 };
+const W_EASY   = { section:'Warm-Up',   name:'Easy Walk',   note:'Done: warm and breathing comfortably', unit:'minutes', planned:[{w:null,r:5}] };
+const W_STEADY = { section:'Cardio',    name:'Steady Walk', note:'Done: you could talk in full sentences throughout', unit:'minutes', planned:[{w:null,r:'Up to 20'}] };
+const W_SLOW   = { section:'Cool-Down', name:'Slow Walk',   note:'Done: breathing back to normal. Stop here.', unit:'minutes', planned:[{w:null,r:5}] };
+const ST = 'Strength (effort ~3 of 10)';
+const RECOVERY_DAYS = {
+  1: { name:'❤️ Recovery Mon — Walk + Strength', time:'About 40 min', exercises:[ W_EASY, W_STEADY,
+      { section:ST, name:'Wall Push-Ups', note:'Done: hands at chest height, body straight', unit:'reps', bw:true, planned:[{w:null,r:8}] },
+      { section:ST, name:'Sit-to-Stands', note:'Done: high, sturdy chair; hands used if needed', unit:'reps', bw:true, planned:[{w:null,r:8}] },
+      { section:ST, name:'Shoulder-Blade Squeezes', note:'Done: each squeeze gentle and held 1 second', unit:'reps', bw:true, planned:[{w:null,r:10}] },
+      W_SLOW ] },
+  2: { name:'❤️ Recovery Tue — Walk Only', time:'Up to 30 min', exercises:[ W_EASY, W_STEADY, W_SLOW ] },
+  3: { name:'❤️ Recovery Wed — Walk + Strength', time:'About 40 min', exercises:[ W_EASY, W_STEADY,
+      { section:ST, name:'Glute Bridges', note:'Done: lifted only as high as your back is comfortable', unit:'reps', bw:true, planned:[{w:null,r:8}] },
+      { section:ST, name:'Calf Raises', note:'Done: holding a counter the whole time', unit:'reps', bw:true, planned:[{w:null,r:10}] },
+      { section:ST, name:'Bird Dogs', note:'6 each side. Done: slow and controlled; knee padded, or skipped if it hurts', unit:'reps', bw:true, planned:[{w:null,r:6}] },
+      W_SLOW ] },
+  4: { name:'❤️ Recovery Thu — Walk Only', time:'Up to 30 min', exercises:[ W_EASY, W_STEADY, W_SLOW ] },
+  5: { name:'❤️ Recovery Fri — Walk + Strength', time:'About 40 min', exercises:[ W_EASY, W_STEADY,
+      { section:ST, name:'Wall Push-Ups', note:'Done: hands at chest height, body straight', unit:'reps', bw:true, planned:[{w:null,r:8}] },
+      { section:ST, name:'Light Band Rows', note:'Done: standing tall, band anchored securely', unit:'reps', bw:true, planned:[{w:null,r:8}] },
+      { section:ST, name:'Sit-to-Stands', note:'Done: high, sturdy chair; hands used if needed', unit:'reps', bw:true, planned:[{w:null,r:8}] },
+      { section:ST, name:'Supported Balance', note:'20 sec each side. Done: hand on the counter the whole time', unit:'seconds', bw:true, planned:[{w:null,r:20}] },
+      W_SLOW ] },
+  0: { name:'❤️ Recovery Rest Day', time:'None', rest:true, exercises:[
+      { section:'Optional', name:'Easy Stroll', note:'Rest day — an easy stroll only if you feel like it. Logging nothing is fine.', unit:'minutes', planned:null } ] }
+};
+RECOVERY_DAYS[6] = RECOVERY_DAYS[0];
 
-// which workout applies to a session (scheduled strength day or the optional one)
+function recoveryWorkout(dow) {
+  const d = RECOVERY_DAYS[dow];
+  const hasStrength = d.exercises.some(e => e.section === ST);
+  return {
+    ...d, isRecovery: true,
+    warmup: OPTIONAL_WORKOUT.warmup,
+    dayNote: d.rest ? null : `⏱ Total time: ${d.time}. ${OPTIONAL_WORKOUT.walkNote}${hasStrength ? ' ' + OPTIONAL_WORKOUT.strengthNote : ''}`,
+    dayWarn: OPTIONAL_WORKOUT.dayWarn,
+    footer: OPTIONAL_WORKOUT.footer
+  };
+}
+
 // Sticky mode: once switched to the optional workout, every day shows it
 // until switched back. Days already started with logged sets keep their own workout.
 function getMode() {
@@ -795,7 +817,7 @@ function getMode() {
 function setMode(key) { try { localStorage.setItem('wt_mode', key); } catch (e) {} }
 function workoutFor(sess, dow) {
   const key = sess ? sess.workoutKey : getMode();
-  if (key === OPTIONAL_WORKOUT.key) return OPTIONAL_WORKOUT;
+  if (key === OPTIONAL_WORKOUT.key) return recoveryWorkout(dow);
   return WORKOUTS[dow];
 }
 function isNoWeight(ex) { return ex && (ex.bw || ex.unit === 'minutes'); }
@@ -1057,7 +1079,7 @@ async function renderToday() {
   }
 
   const wo = workoutFor(session, dow);
-  const isOptional = wo === OPTIONAL_WORKOUT;
+  const isOptional = !!(wo && wo.isRecovery);
 
   if (!wo) {
     el.innerHTML = `
@@ -1066,7 +1088,7 @@ async function renderToday() {
         <div class="rest-icon">🛌</div>
         <h2>${dayNames[dow]} — Rest Day</h2>
         <p>Active recovery today.<br>Light walk 30-45 min, stretch, mobility work.</p>
-        <button class="action-btn" style="margin-top:16px" onclick="switchWorkout('cardio')">❤️ Do the optional Cardio &amp; Bodyweight workout</button>
+        <button class="action-btn" style="margin-top:16px" onclick="switchWorkout('cardio')">❤️ Switch to Recovery program (stays until you switch back)</button>
       </div>`;
     return;
   }
@@ -1085,10 +1107,15 @@ async function renderToday() {
   } else if (session.version !== VERSION) {
     // carry forward any sets already logged, re-attach current route metadata
     const fresh = flattenPlan(wo);
-    session.exercises = fresh.map(f => {
+    const merged = fresh.map(f => {
       const prior = session.exercises.find(e => e.name === f.name);
       return prior ? { ...f, sets: prior.sets || [] } : f;
     });
+    // never drop logged sets for exercises that were renamed or removed
+    session.exercises.forEach(e => {
+      if (e.sets && e.sets.length && !merged.some(m => m.name === e.name)) merged.push(e);
+    });
+    session.exercises = merged;
     session.workout = wo.name;
     session.version = VERSION;
     await persistSession();
@@ -1145,7 +1172,7 @@ async function renderToday() {
   if (!sessionFinished) {
     const label = isOptional
       ? '↩︎ Switch back to strength program (stays until you switch again)'
-      : '❤️ Switch to Cardio & Bodyweight (stays until you switch back)';
+      : '❤️ Switch to Recovery program (stays until you switch back)';
     html += `<button class="copy-btn" style="width:100%;margin:0 0 10px" onclick="switchWorkout('${isOptional ? 'scheduled' : 'cardio'}')">${label}</button>`;
   }
 
@@ -1228,9 +1255,9 @@ async function switchWorkout(key) {
   setMode(key === 'cardio' ? OPTIONAL_WORKOUT.key : 'scheduled');
   if (key === 'cardio') {
     session = {
-      date: viewDate, day: dayNames[dow], workout: OPTIONAL_WORKOUT.name,
+      date: viewDate, day: dayNames[dow], workout: recoveryWorkout(dow).name,
       workoutKey: OPTIONAL_WORKOUT.key, version: VERSION,
-      exercises: flattenPlan(OPTIONAL_WORKOUT)
+      exercises: flattenPlan(recoveryWorkout(dow))
     };
     await persistSession();
   } else {
@@ -1365,7 +1392,7 @@ function openSheet(idx) {
 
   // suggested reps / seconds / distance
   let sugR = '';
-  if (planned && planned.r != null) sugR = (typeof planned.r === 'string') ? (parseInt(planned.r) || '') : planned.r;
+  if (planned && planned.r != null) sugR = (typeof planned.r === 'string') ? ((planned.r.match(/\d+/) || [''])[0]) : planned.r;
   else if (ex.sets.length > 0) sugR = ex.sets[ex.sets.length-1].reps || '';
   else sugR = unit === 'seconds' ? 60 : unit === 'distance' ? 60 : unit === 'minutes' ? 10 : unit === 'failure' ? '' : 10;
   if (isNoWeight(ex)) sugW = '';
@@ -1411,8 +1438,8 @@ function openSheet(idx) {
   document.getElementById('lblEffort').style.display = showEffort ? '' : 'none';
   const qe = document.getElementById('qEffort');
   qe.style.display = showEffort ? '' : 'none';
-  qe.innerHTML = showEffort ? [1,2,3,4,5].map(v =>
-    `<button class="qbtn" onclick="document.getElementById('iNotes').value='Effort ${v}/5'">${v}</button>`).join('') : '';
+  qe.innerHTML = showEffort ? [1,2,3,4,5,6,7,8,9,10].map(v =>
+    `<button class="qbtn" onclick="document.getElementById('iNotes').value='Effort ${v}/10'">${v}</button>`).join('') : '';
 
   document.getElementById('overlay').classList.add('open');
   document.getElementById('sheet').classList.add('open');
