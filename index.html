@@ -548,7 +548,7 @@
 // PROGRAM DATA  — update when version changes
 // Source: 5-Day Strength & Muscle Building Program (Workout_Schedule.xlsx)
 // ═══════════════════════════════════════════════════════
-const VERSION = 'v4.6';
+const VERSION = 'v5.0';
 
 // ═══════════════════════════════════════════════════════
 // ADD TO HOME SCREEN
@@ -810,11 +810,13 @@ function recoveryWorkout(dow) {
 
 // Sticky mode: once switched to the optional workout, every day shows it
 // until switched back. Days already started with logged sets keep their own workout.
+// v5.0: the Weekly Recovery program is now the main program. The strength
+// program is still available as a switch (only with cardiologist approval).
 function getMode() {
-  try { return localStorage.getItem('wt_mode') === OPTIONAL_WORKOUT.key ? OPTIONAL_WORKOUT.key : 'scheduled'; }
-  catch (e) { return 'scheduled'; }
+  try { return localStorage.getItem('wt_program') === 'strength' ? 'scheduled' : OPTIONAL_WORKOUT.key; }
+  catch (e) { return OPTIONAL_WORKOUT.key; }
 }
-function setMode(key) { try { localStorage.setItem('wt_mode', key); } catch (e) {} }
+function setMode(key) { try { localStorage.setItem('wt_program', key === OPTIONAL_WORKOUT.key ? 'recovery' : 'strength'); } catch (e) {} }
 function workoutFor(sess, dow) {
   const key = sess ? sess.workoutKey : getMode();
   if (key === OPTIONAL_WORKOUT.key) return recoveryWorkout(dow);
@@ -1088,7 +1090,7 @@ async function renderToday() {
         <div class="rest-icon">🛌</div>
         <h2>${dayNames[dow]} — Rest Day</h2>
         <p>Active recovery today.<br>Light walk 30-45 min, stretch, mobility work.</p>
-        <button class="action-btn" style="margin-top:16px" onclick="switchWorkout('cardio')">❤️ Switch to Recovery program (stays until you switch back)</button>
+        <button class="action-btn" style="margin-top:16px" onclick="switchWorkout('cardio')">❤️ Back to my Recovery program</button>
       </div>`;
     return;
   }
@@ -1171,8 +1173,8 @@ async function renderToday() {
   // switch between the scheduled workout and the optional one
   if (!sessionFinished) {
     const label = isOptional
-      ? '↩︎ Switch back to strength program (stays until you switch again)'
-      : '❤️ Switch to Recovery program (stays until you switch back)';
+      ? '🏋️ Switch to old strength program (only with cardiologist OK)'
+      : '❤️ Back to my Recovery program';
     html += `<button class="copy-btn" style="width:100%;margin:0 0 10px" onclick="switchWorkout('${isOptional ? 'scheduled' : 'cardio'}')">${label}</button>`;
   }
 
@@ -1326,6 +1328,13 @@ function toggleHist(bodyId, chevId) {
 // ── SETTINGS ──
 async function renderSettings() {
   const dur = await getRestDur();
+  const recovery = getMode() === OPTIONAL_WORKOUT.key;
+  const weekHtml = [1,2,3,4,5,6].map(d => {
+    const r = RECOVERY_DAYS[d];
+    const label = d === 6 ? 'Sat–Sun' : ['','Mon','Tue','Wed','Thu','Fri'][d];
+    const what = r.rest ? 'Rest or easy stroll' : r.exercises.map(e => e.name).join(', ');
+    return `<div class="goal-row"><span class="goal-name">${label}</span><span class="goal-vals">${what} · <b>${r.time}</b></span></div>`;
+  }).join('');
   const goalsHtml = GOALS_90DAY.map(g => `
     <div class="goal-row">
       <span class="goal-name">${g.name}</span>
@@ -1336,11 +1345,15 @@ async function renderSettings() {
     <div class="info-card">
       <div class="info-title">Profile</div>
       <div class="info-line">Age ${PROFILE.age} &nbsp;·&nbsp; ${PROFILE.height} &nbsp;·&nbsp; ${PROFILE.weight}</div>
-      <div class="info-line" style="margin-top:6px">Build muscle · Improve posture · Strengthen back · Protect shoulders · Maintain knee stability</div>
+      <div class="info-line" style="margin-top:6px">${recovery
+        ? 'Heart recovery · Walking endurance · Light strength · Balance'
+        : 'Build muscle · Improve posture · Strengthen back · Protect shoulders · Maintain knee stability'}</div>
     </div>
     <div class="info-card">
-      <div class="info-title">🎯 90-Day Strength Goals</div>
-      ${goalsHtml}
+      ${recovery
+        ? `<div class="info-title">❤️ Weekly Recovery Program</div>${weekHtml}
+           <div class="info-line" style="margin-top:8px">Draft for your cardiologist — get the strength moves and total time approved before you start.</div>`
+        : `<div class="info-title">🎯 90-Day Strength Goals</div>${goalsHtml}`}
     </div>
     <div class="info-card">
       <div class="info-title">⏱ Rest Timer</div>
